@@ -1,0 +1,28 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "free-shipping-nudge"
+handle = "free-shipping-nudge"
+uid = "c44e9dbe-9e09-44f8-8e63-fdbd312dd88590b40e3e"
+type = "ui_extension"
+
+# Threshold, counted lines and methods — the same metafield the free-shipping-discount Function reads.
+[[extensions.metafields]]
+namespace = "$app"
+key = "free_shipping_config"
+owner_type = "SHOP"
+
+# Add-on list (scripts/free-shipping-nudge-config.json).
+[[extensions.metafields]]
+namespace = "$app"
+key = "free_shipping_nudge_config"
+owner_type = "SHOP"
+
+# Storefront API: price, stock and image of each add-on in the buyer's market.
+[extensions.capabilities]
+api_access = true
+
+# A block the merchant places in the checkout editor (order summary or information step). Shopify Plus only.
+[[extensions.targeting]]
+module = "./src/Nudge.tsx"
+target = "purchase.checkout.block.render"

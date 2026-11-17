@@ -2,8 +2,8 @@ import '@shopify/ui-extensions/preact';
 import {render} from 'preact';
 import {useEffect, useState} from 'preact/hooks';
 import {cutoffStatus, formatLeft, parseCutoffConfig} from '../../../shared/shipping/cutoff';
-import {amountsBeforeDiscounts} from '../../../shared/cart/subtotal';
-import {freeShippingStatus, matchesMethod, parseFreeShippingConfig} from '../../../shared/shipping/free-shipping';
+import {parseFreeShippingConfig} from '../../../shared/shipping/free-shipping';
+import {checkoutFreeShippingStatus, methodOffered} from '../../../shared/shipping/nudge';
 
 export default async () => {
   render(<Cutoff />, document.body);
@@ -11,8 +11,6 @@ export default async () => {
 
 const CONFIG_KEY = 'shipping_cutoff_config';
 const FREE_SHIPPING_KEY = 'free_shipping_config';
-/** Same line attribute the free-gift block sets; gift lines never count towards a threshold. */
-const GIFT_ATTRIBUTE_KEY = '_free_gift';
 
 function Cutoff() {
   return (
@@ -40,18 +38,11 @@ function FreeShippingBar() {
   // Once the options are known, only promise a method that is actually offered — a delivery
   // rule may have hidden it (e.g. no Express for heavy carts).
   const optionTitles = shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions.map((option) => option.title));
-  if (optionTitles.length > 0 && !optionTitles.some((title) => matchesMethod(config, title))) return null;
+  if (!methodOffered(config, optionTitles)) return null;
 
   const currencyCode = shopify.cost.subtotalAmount.value.currencyCode;
-  const lines = shopify.lines.value;
-  const isGift = (line: (typeof lines)[number]) => line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE_KEY);
-  const amounts = amountsBeforeDiscounts(shopify.cost.subtotalAmount.value.amount, lines, (line) => !isGift(line));
-  const status = freeShippingStatus(config, {
-    currencyCode,
-    // No exchange rate in checkout: unknown currencies without an explicit amount stay hidden.
-    rate: undefined,
-    lines: lines.map((line, i) => ({productId: line.merchandise.product.id, subtotal: amounts[i], isGift: isGift(line)})),
-  });
+  // Same count as the free-shipping-nudge block and the Function (shared/shipping/nudge.ts).
+  const status = checkoutFreeShippingStatus(config, shopify.cost.subtotalAmount.value.amount, currencyCode, shopify.lines.value);
   if (status.threshold === null) return null;
 
   return (

@@ -1,0 +1,9 @@
+# Writes scripts/free-shipping-nudge-config.json (add-on list) to the app-owned shop metafield read by the
+# free-shipping-nudge block. The threshold itself stays in free_shipping_config (set-free-shipping-config.graphql).
+# shopify app execute --store <shop> --query-file scripts/set-free-shipping-nudge-config.graphql --variable-file <vars.json>
+mutation SetFreeShippingNudgeConfig($shopId: ID!, $config: String!) {
+  metafieldsSet(metafields: [{ownerId: $shopId, namespace: "$app", key: "free_shipping_nudge_config", type: "json", value: $config}]) {
+    metafields { key updatedAt }
+    userErrors { field message }
+  }
+}
