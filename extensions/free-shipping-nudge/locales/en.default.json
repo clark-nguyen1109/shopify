@@ -1,0 +1,15 @@
+{
+  "away": "Add {{amount}} more for {{label}}",
+  "unlocked": "{{label}} unlocked",
+  "unlockedDetail": "Choose {{method}} in the shipping step — it's on us.",
+  "progress": "Progress towards free shipping",
+  "excluded": {
+    "one": "{{count}} item (sale or service) doesn't count towards free shipping",
+    "other": "{{count}} items (sale or service) don't count towards free shipping"
+  },
+  "suggestions": "Add one of these to get there",
+  "closesGap": "Unlocks free shipping",
+  "stillToGo": "{{amount}} to go after this",
+  "add": "Add",
+  "addFailed": "Couldn't add this item. Try another one."
+}

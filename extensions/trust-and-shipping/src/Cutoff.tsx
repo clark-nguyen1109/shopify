@@ -1,9 +1,10 @@
 import '@shopify/ui-extensions/preact';
 import {render} from 'preact';
 import {useEffect, useState} from 'preact/hooks';
+import {startClock} from '../../../shared/shipping/clock';
 import {cutoffStatus, formatLeft, parseCutoffConfig} from '../../../shared/shipping/cutoff';
-import {amountsBeforeDiscounts} from '../../../shared/cart/subtotal';
-import {freeShippingStatus, matchesMethod, parseFreeShippingConfig} from '../../../shared/shipping/free-shipping';
+import {parseFreeShippingConfig} from '../../../shared/shipping/free-shipping';
+import {freeShippingPromise} from '../../../shared/shipping/nudge';
 
 export default async () => {
   render(<Cutoff />, document.body);
@@ -11,8 +12,6 @@ export default async () => {
 
 const CONFIG_KEY = 'shipping_cutoff_config';
 const FREE_SHIPPING_KEY = 'free_shipping_config';
-/** Same line attribute the free-gift block sets; gift lines never count towards a threshold. */
-const GIFT_ATTRIBUTE_KEY = '_free_gift';
 
 function Cutoff() {
   return (
@@ -33,26 +32,20 @@ function shopMetafield(key: string): unknown {
  * amounts before discounts, excluded products and gift lines don't help.
  */
 function FreeShippingBar() {
+  if (!realmAlive()) return null;
   const t = shopify.i18n.translate;
   const config = parseFreeShippingConfig(shopMetafield(FREE_SHIPPING_KEY));
   if (!config) return null;
 
-  // Once the options are known, only promise a method that is actually offered — a delivery
-  // rule may have hidden it (e.g. no Express for heavy carts).
-  const optionTitles = shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions.map((option) => option.title));
-  if (optionTitles.length > 0 && !optionTitles.some((title) => matchesMethod(config, title))) return null;
-
   const currencyCode = shopify.cost.subtotalAmount.value.currencyCode;
-  const lines = shopify.lines.value;
-  const isGift = (line: (typeof lines)[number]) => line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE_KEY);
-  const amounts = amountsBeforeDiscounts(shopify.cost.subtotalAmount.value.amount, lines, (line) => !isGift(line));
-  const status = freeShippingStatus(config, {
-    currencyCode,
-    // No exchange rate in checkout: unknown currencies without an explicit amount stay hidden.
-    rate: undefined,
-    lines: lines.map((line, i) => ({productId: line.merchandise.product.id, subtotal: amounts[i], isGift: isGift(line)})),
-  });
-  if (status.threshold === null) return null;
+  // Same promise as the free-shipping-nudge block: the Function's count, then the real price once the
+  // options load; nothing when a delivery rule hid the method (e.g. no Express for heavy carts).
+  const status = freeShippingPromise(
+    config,
+    {subtotal: shopify.cost.subtotalAmount.value.amount, currencyCode, lines: shopify.lines.value},
+    shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions),
+  );
+  if (!status) return null;
 
   return (
     <s-box padding="base" background="subdued" borderRadius="base">
@@ -80,8 +73,9 @@ function FreeShippingBar() {
 }
 
 function CutoffBanner() {
-  const t = shopify.i18n.translate;
   const now = useMinuteClock();
+  if (!realmAlive()) return null;
+  const t = shopify.i18n.translate;
   const config = parseCutoffConfig(shopMetafield(CONFIG_KEY));
   if (!config) return null;
 
@@ -121,12 +115,17 @@ function formatLocalDate(date: string, options: Intl.DateTimeFormatOptions): str
   return shopify.i18n.formatDate(new Date(Date.UTC(y, m - 1, d, 12)), {...options, timeZone: 'UTC'});
 }
 
-/** Re-renders every 30 s — the countdown shows minutes. */
+/**
+ * False once the host has torn this extension's realm down: it then sets every realm global, `shopify`
+ * included, to undefined (see shared/shipping/clock.ts).
+ */
+function realmAlive(): boolean {
+  return typeof shopify !== 'undefined' && shopify != null;
+}
+
+/** Re-renders every 30 s — the countdown shows minutes. Stops by itself once the realm is torn down. */
 function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => startClock(setNow, 30000, realmAlive, {setInterval, clearInterval}), []);
   return now;
 }

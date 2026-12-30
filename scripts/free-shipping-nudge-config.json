@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "variantIds": [
+    "gid://shopify/ProductVariant/53265035952410",
+    "gid://shopify/ProductVariant/53265036935450",
+    "gid://shopify/ProductVariant/53265036247322",
+    "gid://shopify/ProductVariant/53265036116250",
+    "gid://shopify/ProductVariant/53265036280090"
+  ],
+  "maxItems": 3
+}

@@ -19,7 +19,7 @@ test data only. Shopify keeps every development store behind a password page (it
 | Area | Demos |
 |---|---|
 | Checkout | [BFCM checkout offer](#2-bfcm-checkout-offer--countdown--one-click-add-ons), [Shipping cut-off countdown + trust badges](#4-shipping-cut-off-countdown--trust-badges), [Required consent checkbox (final sale, age 18+)](#17-required-consent-checkbox-final-sale-age-18), [Order note templates](#19-order-note-templates), [Country-restricted products (no catalogs)](#20-country-restricted-products-no-catalogs), [Address autocomplete and bad-address blocking](#42-address-autocomplete-and-bad-address-blocking--what-works-on-plus-and-what-doesnt) |
-| Shipping and delivery | [Free Express shipping over $120](#7-free-express-shipping-over-120--sale-items-dont-count), [Delivery rules](#11-delivery-rules--hide-rename-reorder-delivery-customization-function), [Delivery date picker + PO Box check](#12-delivery-date-picker--po-box-check), [Carbon-neutral delivery add-on](#13-carbon-neutral-delivery-add-on), [PO Box check per item, not per carrier](#27-po-box-check-per-item-not-per-carrier), [Pickup-only items](#30-pickup-only-items) |
+| Shipping and delivery | [Free Express shipping over $120](#7-free-express-shipping-over-120--sale-items-dont-count), [Delivery rules](#11-delivery-rules--hide-rename-reorder-delivery-customization-function), [Delivery date picker + PO Box check](#12-delivery-date-picker--po-box-check), [Carbon-neutral delivery add-on](#13-carbon-neutral-delivery-add-on), [PO Box check per item, not per carrier](#27-po-box-check-per-item-not-per-carrier), [Pickup-only items](#30-pickup-only-items), [Free-shipping nudge](#48-free-shipping-nudge--add-ons-that-close-the-gap) |
 | Taxes and fees | [10% US import charge, recalculated on every change](#46-10-us-import-charge--cart-transform-recalculated-on-every-change) |
 | Payments | [Payment rules: bank transfer only on big orders, no COD by state or cap](#43-payment-rules--bank-transfer-only-on-big-orders-no-cod-by-state-or-cap) |
 | Discounts | [Buy 2, get 1 free](#8-buy-2-get-1-free--on-the-same-sku), [Tiered discounts](#9-tiered-discounts--volume-per-sku--spend-on-the-order), [Spend tiers that skip sale items and gift cards](#21-spend-tiers-that-skip-sale-items-and-gift-cards), [40 quantity-break tables from one discount](#22-40-quantity-break-tables-from-one-discount) |
@@ -1467,3 +1467,57 @@ Setup on a store: run `setup-mystery-box.graphql` and `setup-mystery-salt.graphq
 `create-mystery-box.graphql` + `publish-mystery-box.graphql`, `node scripts/flow/mystery-draw-workflow.mjs <store> --activate`,
 `node scripts/push-mystery-box-theme.mjs <store> <theme id>`, then checkout editor → **Order status** → Apps →
 **mystery-box-reveal** → Add block → Save.
+
+## 48. Free-shipping nudge — add-ons that close the gap
+
+**"Single-serum orders pay full shipping; we want a bigger basket."** A skincare brand with a ~$40 average order and ~1.1 items
+per order. A "free shipping over $X" bar alone tells the buyer *how much*, not *what*. This block says both:
+"Add $25.40 more for free express shipping", a progress bar, and up to 3 products that get the buyer there, each one click.
+
+| Try | Cart | What you should see |
+|---|---|---|
+| [Close the gap](https://clark-nguyen.myshopify.com/cart/53265036116250:1,53265036247322:1) | Vitamin C Serum + Ceramide Cream ($94.60 with the 10% import charge of §46) | "Add $25.40 more"; Hydrogel Eye Patches $34 and Night Cream $52 marked "Unlocks free shipping", then Gel Cleanser $24 ("$1.40 to go after this"). Add the patches → "Free Express shipping unlocked" |
+| [Sale item doesn't count](https://clark-nguyen.myshopify.com/cart/53265036116250:1,53265036181786:1,53265036247322:1) | Serum + Squalane Oil (sale) + Cream ($140.80) | Still "Add $25.40 more" — the $42 sale item doesn't count — and "1 item (sale or service) doesn't count towards free shipping" |
+
+- **Same rule as the discount, not a copy of it.** Threshold, per-market amounts, excluded products and the Express-only method
+  come from `free_shipping_config`, the metafield the [`free-shipping-discount`](#7-free-express-shipping-over-120--sale-items-dont-count)
+  Function reads. Lines are counted **before discounts** ([`shared/cart/subtotal.ts`](shared/cart/subtotal.ts)), like the Function
+  counts them, so a 20%-off code doesn't make the bar ask for more than the Function needs. Gift lines never count.
+- **The real price wins.** Once the shipping options load, Express at $0 means unlocked, and Express at a price means the block doesn't
+  say "unlocked", whatever the count says. A cart with nothing to ship shows nothing.
+- **Recommendations** ([`shared/shipping/nudge.ts`](shared/shipping/nudge.ts)): the cheapest product that closes the gap on its own
+  comes first, then the next closers, then the cheapest of the rest with "$X to go after this". Skipped: out of stock
+  (`availableForSale`), anything already in the cart (any variant of the same product), prices in another currency, and **excluded
+  products** — adding a sale item wouldn't move the Function's count, so suggesting it would be a false promise.
+- **One-click add** with `applyCartLinesChange` (respects `canAddCartLine`). Once the threshold is reached the suggestions disappear
+  and a success banner replaces the bar.
+- **Prices in the buyer's market**: Storefront API with `@inContext(country:)`. A currency without an explicit amount in the config
+  shows nothing (checkout has no exchange rate) instead of a wrong number, unless checkout already lists the method at $0.
+- **Extends §7, doesn't duplicate it.** The shipping-step bar from §4/§7 (`trust-and-shipping`) now uses the same
+  `freeShippingPromise` helper; it stays where the methods are, this block goes earlier in checkout.
+
+Target: `purchase.checkout.block.render` — the merchant places it in the checkout editor. Like every checkout UI extension on the
+information, shipping and payment steps, it **needs Shopify Plus**. On other plans the same logic would have to live in the cart
+(theme app extension), with the Function still deciding the rate.
+
+Add-on list ([`scripts/free-shipping-nudge-config.json`](scripts/free-shipping-nudge-config.json)): `variantIds` in order of preference,
+`maxItems` (1–3). Products that are pickup-only, gifts, or final-sale are left out of the demo list on purpose.
+
+### Tests
+
+- `shared/shipping/nudge.test.ts`: 29 unit tests — sale items excluded, line and order discounts applied (counted before them),
+  exactly at the threshold, one cent short, gift lines, per-market amount, unknown currency, closer ordering, a product priced exactly at
+  the gap, nothing closes the gap, out of stock / already in cart / other currency, one card per product, `maxItems`.
+- Mutation check: `price >= gap` → `>` fails 2 tests; dropping the excluded-product filter fails 1.
+
+Setup: `scripts/set-free-shipping-nudge-config.graphql` writes the add-on list (the threshold is the §7 config), then add
+**free-shipping-nudge** in the checkout editor.
+
+### Known limits
+
+- Suggestions use the product price. With the 10% US import charge (§46) the added line counts for more, so "$1.40 to go after this"
+  can already unlock free shipping: the text can ask for slightly too much, never too little.
+- Suggestions don't read other cart rules (e.g. "one mask per order" in §14) — keep conflicting products out of the list. A suggestion
+  can also push the cart over the 1 kg rule of §11, which hides Express.
+- Before the shipping options load, an order discount that skips sale items makes the gap look slightly too big.
+- Stock is read once per checkout load; an add-on that sells out meanwhile fails on add and is dropped from the list.
