@@ -53,10 +53,10 @@ describe('violations', () => {
 });
 
 test('minimum uses the subtotal the buyer sees (after item discounts), minus gifts and services', () => {
-  // 3 masks with one free (B2G1) + a free gift + the offset add-on: buyer sees $97.50 subtotal.
+  // 3 masks with one free (B2G1) + a free gift + the offset add-on: only the 2 paid masks count.
   const lines = [line('clay', 2, 64), line('clay', 1, 0), line('gift', 1, 0, true), line('offset', 1, 1.5)];
   const strict: CartRulesConfig = {version: 1, excludedProductIds: ['offset'], rules: [{type: 'min_subtotal', amount: 100, currencyCode: 'USD'}]};
-  expect(violations(strict, {currencyCode: 'USD', subtotal: 65.5, lines})).toEqual([
+  expect(violations(strict, {currencyCode: 'USD', lines})).toEqual([
     {type: 'min_subtotal', minimum: 100, subtotal: 64, currencyCode: 'USD', firstOrder: false},
   ]);
 });

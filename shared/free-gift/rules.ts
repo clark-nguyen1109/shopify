@@ -301,6 +301,28 @@ export function chooseGift(config: GiftConfig, cart: CartLike, ruleId: string, v
   ];
 }
 
+/**
+ * Which lines are gifts that are really free, one flag per line: the line names a configured
+ * rule that gives this variant, stays within its `giftQuantity`, and costs nothing. The line
+ * attribute alone proves nothing, the buyer controls it. Conditions are checked by the
+ * discount and gift-validation Functions. For Functions whose input query
+ * has no room for what `freeGiftAllocations` needs (the query cost limit is 30).
+ */
+export function freeGiftFlags(
+  config: GiftConfig | null,
+  lines: {giftRuleId: string | null; variantId: string; quantity: number; total: number}[],
+): boolean[] {
+  const used = new Map<string, number>();
+  return lines.map((line) => {
+    const rule = config?.rules.find((candidate) => candidate.id === line.giftRuleId);
+    if (!rule || line.total !== 0 || !giftVariants(rule).includes(line.variantId)) return false;
+    const quantity = (used.get(rule.id) ?? 0) + line.quantity;
+    if (quantity > (rule.giftQuantity ?? 1)) return false;
+    used.set(rule.id, quantity);
+    return true;
+  });
+}
+
 export type InvalidGiftReason = 'not_eligible' | 'not_offered' | 'too_many';
 
 /**

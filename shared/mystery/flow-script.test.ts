@@ -140,6 +140,16 @@ describe('Flow script output', () => {
     expect(main(order([box(1, prizes)])).draws[0].prize).toBe('Say hi  now');
   });
 
+  it('keeps quotes, backslashes and control characters of a first name out of the buyer', () => {
+    for (const firstName of ['"Jordan', '\\Jordan', '\u0001 Jordan', ' "\\" Jordan']) {
+      const {buyer} = main(order([box(1)], firstName)).draws[0];
+      expect(buyer).toBe('J***');
+      expect(buyer).toBe(maskName(firstName));
+    }
+    expect(main(order([box(1)], '"')).draws[0].buyer).toBe(maskName('"'));
+    expect(maskName('"')).toBe('Someone');
+  });
+
   it('stores the draws as JSON for the order metafield', () => {
     const r = rollOf(0);
     const prize = draw(PRIZES, r) as Prize & {handle: string};

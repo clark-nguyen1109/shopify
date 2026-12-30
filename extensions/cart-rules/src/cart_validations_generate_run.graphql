@@ -1,3 +1,4 @@
+# Query cost is 30 of 30: remove a field before adding one.
 query CartValidationsGenerateRunInput {
   buyerJourney {
     step
@@ -33,9 +34,8 @@ query CartValidationsGenerateRunInput {
       isAuthenticated
     }
     cost {
-      # The "Subtotal" the buyer sees: after item discounts, before order discounts.
+      # The minimum-order subtotal is added up from the line totals below.
       subtotalAmount {
-        amount
         currencyCode
       }
     }
@@ -47,13 +47,14 @@ query CartValidationsGenerateRunInput {
           amount
         }
       }
-      # Gift lines never count (free-gift block).
+      # Gift lines never count, once checked against the free-gift config (see the run function).
       giftRule: attribute(key: "_free_gift") {
         value
       }
       merchandise {
         __typename
         ... on ProductVariant {
+          id
           product {
             id
             title
@@ -72,6 +73,9 @@ query CartValidationsGenerateRunInput {
     }
     # App-owned rules (scripts/cart-rules-config.json).
     config: metafield(key: "cart_rules_config") {
+      jsonValue
+    }
+    giftConfig: metafield(key: "free_gift_config") {
       jsonValue
     }
   }

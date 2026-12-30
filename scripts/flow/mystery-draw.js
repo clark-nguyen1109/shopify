@@ -17,7 +17,7 @@ const MIN_SALT_LENGTH = 32;
 
 export default function main(input) {
   const order = input.order;
-  const buyer = maskName(firstNameOf(order));
+  const buyer = maskName(clean(firstNameOf(order)));
   const drawnAt = order.processedAt || order.createdAt;
   const salt = input.shop && input.shop.mysterySalt ? input.shop.mysterySalt.value : '';
   const draws = [];

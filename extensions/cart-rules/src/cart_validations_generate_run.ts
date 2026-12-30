@@ -5,6 +5,7 @@ import {
   type ValidationError,
 } from '../generated/api';
 import {type Violation, casePackOptions, parseCartRules, parseConsents, violations} from '../../../shared/cart/rules';
+import {freeGiftFlags, parseConfig} from '../../../shared/free-gift/rules';
 
 function message(v: Violation): string {
   switch (v.type) {
@@ -50,9 +51,17 @@ export function cartValidationsGenerateRun(input: CartValidationsGenerateRunInpu
     : isAuthenticated
       ? customer?.numberOfOrders
       : undefined;
+  const isGift = freeGiftFlags(
+    parseConfig(input.shop.giftConfig?.jsonValue),
+    input.cart.lines.map((line) => ({
+      giftRuleId: line.giftRule?.value ?? null,
+      variantId: line.merchandise.__typename === 'ProductVariant' ? line.merchandise.id : '',
+      quantity: line.quantity,
+      total: Number(line.cost.totalAmount.amount),
+    })),
+  );
   const errors: ValidationError[] = violations(config, {
     currencyCode: input.cart.cost.subtotalAmount.currencyCode,
-    subtotal: Number(input.cart.cost.subtotalAmount.amount),
     isB2B: Boolean(purchasingCompany),
     isWholesale: Boolean(customer?.isWholesale),
     isFirstOrder: pastOrders === 0,
@@ -62,7 +71,7 @@ export function cartValidationsGenerateRun(input: CartValidationsGenerateRunInpu
     isSignedIn: Boolean(isAuthenticated),
     lastClaim: customer?.lastClaim?.value,
     today: input.shop.localTime.date,
-    lines: input.cart.lines.map((line) => ({
+    lines: input.cart.lines.map((line, index) => ({
       productId: line.merchandise.__typename === 'ProductVariant' ? line.merchandise.product.id : '',
       title: line.merchandise.__typename === 'ProductVariant' ? line.merchandise.product.title : 'This item',
       quantity: line.quantity,
@@ -71,7 +80,7 @@ export function cartValidationsGenerateRun(input: CartValidationsGenerateRunInpu
           ? (line.merchandise.product.shipsTo.jsonValue as unknown[]).filter((c): c is string => typeof c === 'string')
           : undefined,
       subtotal: Number(line.cost.totalAmount.amount),
-      isGift: Boolean(line.giftRule?.value),
+      isGift: isGift[index],
     })),
   })
     // A consent box can only be ticked after the buyer sees it: ask for it when they place the order.

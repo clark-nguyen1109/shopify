@@ -13,7 +13,6 @@
         "buyerIdentity": null,
         "cost": {
           "subtotalAmount": {
-            "amount": "128.0",
             "currencyCode": "USD"
           }
         },
@@ -28,6 +27,7 @@
             "giftRule": null,
             "merchandise": {
               "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
               "product": {
                 "id": "gid://shopify/Product/serum",
                 "title": "Vitamin C Brightening Serum",
@@ -45,6 +45,7 @@
             "giftRule": null,
             "merchandise": {
               "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/2",
               "product": {
                 "id": "gid://shopify/Product/clay",
                 "title": "Purifying Clay Mask",
@@ -91,7 +92,8 @@
         },
         "localTime": {
           "date": "2026-11-04"
-        }
+        },
+        "giftConfig": null
       }
     },
     "output": {

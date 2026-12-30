@@ -1,0 +1,111 @@
+{
+  "payload": {
+    "export": "cart-validations-generate-run",
+    "target": "cart.validations.generate.run",
+    "input": {
+      "buyerJourney": {
+        "step": "CHECKOUT_INTERACTION"
+      },
+      "presentmentCurrencyRate": "1.0",
+      "cart": {
+        "consent": null,
+        "deliveryGroups": [],
+        "buyerIdentity": null,
+        "cost": {
+          "subtotalAmount": {
+            "currencyCode": "USD"
+          }
+        },
+        "lines": [
+          {
+            "quantity": 1,
+            "cost": {
+              "totalAmount": {
+                "amount": "48.0"
+              }
+            },
+            "giftRule": null,
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
+              "product": {
+                "id": "gid://shopify/Product/serum",
+                "title": "Vitamin C Brightening Serum",
+                "shipsTo": null
+              }
+            }
+          },
+          {
+            "quantity": 1,
+            "cost": {
+              "totalAmount": {
+                "amount": "0.0"
+              }
+            },
+            "giftRule": {
+              "value": "gift"
+            },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
+              "product": {
+                "id": "gid://shopify/Product/serum",
+                "title": "Vitamin C Brightening Serum",
+                "shipsTo": null
+              }
+            }
+          }
+        ]
+      },
+      "shop": {
+        "config": {
+          "jsonValue": {
+            "version": 1,
+            "excludedProductIds": [
+              "gid://shopify/Product/offset"
+            ],
+            "rules": [
+              {
+                "type": "max_quantity",
+                "productIds": [
+                  "gid://shopify/Product/serum"
+                ],
+                "max": 1,
+                "label": "Limit"
+              }
+            ]
+          }
+        },
+        "localTime": {
+          "date": "2026-11-04"
+        },
+        "giftConfig": {
+          "jsonValue": {
+            "version": 1,
+            "currencyCode": "USD",
+            "rules": [
+              {
+                "id": "gift",
+                "title": "Free serum",
+                "giftVariantId": "gid://shopify/ProductVariant/1",
+                "condition": {
+                  "type": "subtotal_at_least",
+                  "amount": 40
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "validationAdd": {
+            "errors": []
+          }
+        }
+      ]
+    }
+  }
+}

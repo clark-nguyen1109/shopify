@@ -19,7 +19,6 @@
         "buyerIdentity": null,
         "cost": {
           "subtotalAmount": {
-            "amount": "28.0",
             "currencyCode": "USD"
           }
         },
@@ -34,6 +33,7 @@
             "giftRule": null,
             "merchandise": {
               "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
               "product": {
                 "id": "gid://shopify/Product/charcoal",
                 "title": "Charcoal Peel-Off Mask",
@@ -61,7 +61,8 @@
         },
         "localTime": {
           "date": "2026-11-04"
-        }
+        },
+        "giftConfig": null
       }
     },
     "output": {

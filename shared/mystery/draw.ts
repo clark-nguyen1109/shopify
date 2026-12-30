@@ -57,9 +57,15 @@ export function draw(prizes: Prize[], r: number): Prize {
   return prizes[prizes.length - 1];
 }
 
-/** "Jordan" → "J***". Only the first letter of the first name ever leaves the order. */
+/**
+ * "Jordan" → "J***". Only the first letter of the first name ever leaves the order. Quotes,
+ * backslashes and control characters are skipped: the Flow step puts the name into a JSON blob.
+ */
 export function maskName(firstName: string | null | undefined): string {
-  const first = (firstName ?? '').trim();
+  const first = Array.from(firstName ?? '')
+    .filter((ch) => ch !== '"' && ch !== '\\' && ch.charCodeAt(0) >= 32)
+    .join('')
+    .trim();
   const letter = Array.from(first)[0];
   return letter ? `${letter.toUpperCase()}***` : 'Someone';
 }
