@@ -1,7 +1,7 @@
 {
   "away": "Add {{amount}} more for {{label}}",
   "unlocked": "{{label}} unlocked",
-  "unlockedDetail": "Choose Express in the shipping step — it's on us.",
+  "unlockedDetail": "Choose {{method}} in the shipping step — it's on us.",
   "progress": "Progress towards free shipping",
   "excluded": {
     "one": "{{count}} item (sale or service) doesn't count towards free shipping",

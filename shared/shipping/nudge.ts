@@ -3,8 +3,9 @@
  *
  * The threshold, the lines that count and the methods all come from the free-shipping config
  * the `free-shipping-discount` Function reads (`free-shipping.ts`), and line amounts are taken
- * before discounts (`cart/subtotal.ts`) because that's what the Function counts. So the
- * checkout never promises free shipping the Function won't grant.
+ * before discounts (`cart/subtotal.ts`) because that's what the Function counts. Once checkout has
+ * priced the shipping options, their real price decides (`freeShippingPromise`), so from then on
+ * the checkout never promises free shipping the buyer doesn't get.
  * Pure, so the shipping-step bar and the nudge block share it and it is unit-tested.
  */
 import {amountsBeforeDiscounts, type LineAmounts} from '../cart/subtotal';
@@ -15,7 +16,7 @@ export const GIFT_ATTRIBUTE_KEY = '_free_gift';
 
 /** A checkout cart line, as much of it as the threshold needs. */
 export interface CheckoutLine extends LineAmounts {
-  merchandise: {id: string; product: {id: string}};
+  merchandise: {id: string; requiresShipping: boolean; product: {id: string}};
   attributes: ReadonlyArray<{key: string; value: string}>;
 }
 
@@ -48,6 +49,37 @@ export function checkoutFreeShippingStatus(
  */
 export function methodOffered(config: FreeShippingConfig, optionTitles: ReadonlyArray<string | null | undefined>): boolean {
   return optionTitles.length === 0 || optionTitles.some((title) => matchesMethod(config, title));
+}
+
+/** A delivery option, as much of it as the promise needs (in-store pickup has no price). */
+export interface OfferedOption {
+  title?: string | null;
+  costAfterDiscounts?: {amount: number};
+}
+
+/**
+ * What the checkout may say about free shipping, or null to say nothing.
+ * Before the options load, the count of the cart decides. After that the price of the free method
+ * decides: $0 means unlocked even when the count comes out low (an order discount that skips sale
+ * items is spread over them by the count), and a price above $0 means no "unlocked" even when the
+ * count says so (discount paused, or a code that doesn't combine with it).
+ */
+export function freeShippingPromise(
+  config: FreeShippingConfig,
+  cart: {subtotal: number; currencyCode: string; lines: readonly CheckoutLine[]},
+  options: readonly OfferedOption[],
+): FreeShippingStatus | null {
+  if (!cart.lines.some((line) => line.merchandise.requiresShipping)) return null;
+  if (!methodOffered(config, options.map((option) => option.title))) return null;
+
+  const status = checkoutFreeShippingStatus(config, cart.subtotal, cart.currencyCode, cart.lines);
+  // Without a price it is an in-store pickup whose name happens to match.
+  const offered = options.filter((option) => option.costAfterDiscounts && matchesMethod(config, option.title));
+  if (offered.length > 0 && offered.every((option) => option.costAfterDiscounts?.amount === 0)) {
+    return {...status, remaining: 0, ratio: 1, unlocked: true};
+  }
+  if (status.threshold === null) return null;
+  return status.unlocked && offered.length > 0 ? null : status;
 }
 
 export interface NudgeConfig {

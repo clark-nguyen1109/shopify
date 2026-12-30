@@ -6,8 +6,7 @@ import {
   type AddOnCandidate,
   type NudgeConfig,
   type Recommendation,
-  checkoutFreeShippingStatus,
-  methodOffered,
+  freeShippingPromise,
   parseNudgeConfig,
   recommendAddOns,
 } from '../../../shared/shipping/nudge';
@@ -36,23 +35,23 @@ function Nudge() {
   const country = shopify.localization.country.value?.isoCode;
   const addOns = useAddOns(nudge, country);
   const [adding, setAdding] = useState<string | null>(null);
+  // Not suggested again; `lastFailed` is the one the message is about.
   const [failed, setFailed] = useState<Set<string>>(new Set());
+  const [lastFailed, setLastFailed] = useState<string | null>(null);
 
   if (!config) return null;
-  const optionTitles = shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions.map((option) => option.title));
-  if (!methodOffered(config, optionTitles)) return null;
-
   const currencyCode = shopify.cost.subtotalAmount.value.currencyCode;
   const lines = shopify.lines.value;
-  const status = checkoutFreeShippingStatus(config, shopify.cost.subtotalAmount.value.amount, currencyCode, lines);
-  if (status.threshold === null) return null;
+  const options = shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions);
+  const status = freeShippingPromise(config, {subtotal: shopify.cost.subtotalAmount.value.amount, currencyCode, lines}, options);
+  if (!status) return null;
 
   const format = (amount: number) => shopify.i18n.formatCurrency(amount, {currency: currencyCode});
 
   if (status.unlocked) {
     return (
       <s-banner tone="success" heading={t('unlocked', {label: config.label})}>
-        <s-text>{t('unlockedDetail')}</s-text>
+        <s-text>{t('unlockedDetail', {method: config.methods.join(' / ')})}</s-text>
       </s-banner>
     );
   }
@@ -68,12 +67,24 @@ function Nudge() {
         )
       : [];
 
+  // An error doesn't prove the line wasn't added; the cart lines tell the truth.
+  const showFailed = lastFailed !== null && !lines.some((line) => line.merchandise.id === lastFailed);
+
   async function add(pick: Recommendation) {
     setAdding(pick.variantId);
-    const result = await shopify.applyCartLinesChange({type: 'addCartLine', merchandiseId: pick.variantId, quantity: 1});
-    // An error doesn't prove the line wasn't added; the next `lines` update tells the truth.
-    if (result.type === 'error') setFailed((prev) => new Set([...prev, pick.variantId]));
-    setAdding(null);
+    setLastFailed(null);
+    let added = false;
+    try {
+      const result = await shopify.applyCartLinesChange({type: 'addCartLine', merchandiseId: pick.variantId, quantity: 1});
+      added = result.type !== 'error';
+    } catch (error) {
+      console.error('[free-shipping-nudge] add failed', error);
+    } finally {
+      setAdding(null);
+    }
+    if (added) return;
+    setFailed((prev) => new Set([...prev, pick.variantId]));
+    setLastFailed(pick.variantId);
   }
 
   return (
@@ -93,7 +104,7 @@ function Nudge() {
             </s-text>
           )}
         </s-stack>
-        {failed.size > 0 && <s-text color="subdued">{t('addFailed')}</s-text>}
+        {showFailed && <s-text color="subdued">{t('addFailed')}</s-text>}
         {picks.length > 0 && (
           <s-stack gap="small-200">
             <s-text color="subdued">{t('suggestions')}</s-text>

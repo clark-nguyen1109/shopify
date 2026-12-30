@@ -5,6 +5,7 @@ import {
   type CheckoutLine,
   type NudgeConfig,
   checkoutFreeShippingStatus,
+  freeShippingPromise,
   isGiftLine,
   methodOffered,
   parseNudgeConfig,
@@ -24,7 +25,7 @@ const config: FreeShippingConfig = {
 
 /** A checkout line: `total` after discounts, `lineDiscount` listed on the line. */
 const line = (product: string, total: number, opts: {lineDiscount?: number; gift?: boolean} = {}): CheckoutLine => ({
-  merchandise: {id: `gid://shopify/ProductVariant/${product}`, product: {id: `gid://shopify/Product/${product}`}},
+  merchandise: {id: `gid://shopify/ProductVariant/${product}`, requiresShipping: true, product: {id: `gid://shopify/Product/${product}`}},
   cost: {totalAmount: {amount: total}},
   discountAllocations: opts.lineDiscount ? [{discountedAmount: {amount: opts.lineDiscount}}] : [],
   attributes: opts.gift ? [{key: '_free_gift', value: 'tier-1'}] : [],
@@ -183,6 +184,54 @@ describe('methodOffered', () => {
     expect(methodOffered(config, [])).toBe(true);
     expect(methodOffered(config, ['Standard', 'Express — UPS 2nd Day Air'])).toBe(true);
     expect(methodOffered(config, ['Standard'])).toBe(false);
+  });
+});
+
+describe('freeShippingPromise — the real price wins once options load', () => {
+  const promise = (lines: CheckoutLine[], options: Parameters<typeof freeShippingPromise>[2], currencyCode = 'USD', subtotal = subtotalOf(lines)) =>
+    freeShippingPromise(config, {subtotal, currencyCode, lines}, options);
+  const express = (amount: number) => ({title: 'Express', costAfterDiscounts: {amount}});
+  const standard = {title: 'Standard', costAfterDiscounts: {amount: 0}};
+
+  test('no options yet: the count decides', () => {
+    expect(promise([line('serum', 48)], [])).toMatchObject({unlocked: false, remaining: 72});
+    expect(promise([line('serum', 120)], [])).toMatchObject({unlocked: true});
+  });
+
+  test('Express already $0 → unlocked, although a tier discount that skips the sale item makes the count low', () => {
+    // Import charge included: 52.80 + 41.80 + 26.40 = 121 counts; 5% off those lines only, sale line 46.20 at full price.
+    const lines = [line('serum', 50.16), line('cream', 39.71), line('cleanser', 25.08), line('sale', 46.2)];
+    expect(promise(lines, [], 'USD', 167.2)?.unlocked).toBe(false);
+    expect(promise(lines, [standard, express(0)], 'USD', 167.2)).toMatchObject({unlocked: true, remaining: 0, ratio: 1});
+  });
+
+  test('count reached but Express still costs money → no promise', () => {
+    expect(promise([line('serum', 150)], [standard, express(15)])).toBeNull();
+  });
+
+  test('below the threshold with a paid Express → the gap; a free Standard changes nothing', () => {
+    expect(promise([line('serum', 48)], [standard, express(15)])).toMatchObject({unlocked: false, remaining: 72});
+  });
+
+  test('several shipments: every Express must be free', () => {
+    expect(promise([line('serum', 150)], [express(0), express(15)])).toBeNull();
+  });
+
+  test('a pickup location named like the method is not the method', () => {
+    expect(promise([line('serum', 150)], [express(0), {title: 'Express Lane Store'}])).toMatchObject({unlocked: true});
+  });
+
+  test('method hidden, or nothing to ship → nothing', () => {
+    expect(promise([line('serum', 150)], [standard])).toBeNull();
+    const card = line('gift-card', 150);
+    card.merchandise.requiresShipping = false;
+    expect(promise([card], [])).toBeNull();
+    expect(promise([card, line('serum', 20)], [])).not.toBeNull();
+  });
+
+  test('unknown currency: silent, unless checkout already made Express free', () => {
+    expect(promise([line('serum', 150)], [], 'GBP')).toBeNull();
+    expect(promise([line('serum', 150)], [express(0)], 'GBP')).toMatchObject({unlocked: true});
   });
 });
 

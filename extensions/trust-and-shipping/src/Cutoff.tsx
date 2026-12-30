@@ -4,7 +4,7 @@ import {useEffect, useState} from 'preact/hooks';
 import {startClock} from '../../../shared/shipping/clock';
 import {cutoffStatus, formatLeft, parseCutoffConfig} from '../../../shared/shipping/cutoff';
 import {parseFreeShippingConfig} from '../../../shared/shipping/free-shipping';
-import {checkoutFreeShippingStatus, methodOffered} from '../../../shared/shipping/nudge';
+import {freeShippingPromise} from '../../../shared/shipping/nudge';
 
 export default async () => {
   render(<Cutoff />, document.body);
@@ -37,15 +37,15 @@ function FreeShippingBar() {
   const config = parseFreeShippingConfig(shopMetafield(FREE_SHIPPING_KEY));
   if (!config) return null;
 
-  // Once the options are known, only promise a method that is actually offered — a delivery
-  // rule may have hidden it (e.g. no Express for heavy carts).
-  const optionTitles = shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions.map((option) => option.title));
-  if (!methodOffered(config, optionTitles)) return null;
-
   const currencyCode = shopify.cost.subtotalAmount.value.currencyCode;
-  // Same count as the free-shipping-nudge block and the Function (shared/shipping/nudge.ts).
-  const status = checkoutFreeShippingStatus(config, shopify.cost.subtotalAmount.value.amount, currencyCode, shopify.lines.value);
-  if (status.threshold === null) return null;
+  // Same promise as the free-shipping-nudge block: the Function's count, then the real price once the
+  // options load; nothing when a delivery rule hid the method (e.g. no Express for heavy carts).
+  const status = freeShippingPromise(
+    config,
+    {subtotal: shopify.cost.subtotalAmount.value.amount, currencyCode, lines: shopify.lines.value},
+    shopify.deliveryGroups.value.flatMap((group) => group.deliveryOptions),
+  );
+  if (!status) return null;
 
   return (
     <s-box padding="base" background="subdued" borderRadius="base">
