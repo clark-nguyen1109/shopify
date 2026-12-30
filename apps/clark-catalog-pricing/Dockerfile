@@ -15,4 +15,9 @@ COPY . .
 
 RUN npm run build
 
+# docker-start writes to these: the SQLite file sits beside the schema, and `prisma generate`
+# rewrites the client.
+RUN chown -R node:node prisma node_modules/prisma node_modules/.prisma node_modules/@prisma
+USER node
+
 CMD ["npm", "run", "docker-start"]

@@ -64,11 +64,6 @@ export interface RuleLine {
 
 export interface RuleCart {
   currencyCode: string;
-  /**
-   * The "Subtotal" the buyer sees (after item discounts, before order discounts). When set, the
-   * minimum is this minus gift and excluded lines; otherwise the sum of the counted lines.
-   */
-  subtotal?: number;
   /** Buying for a company location (B2B checkout). */
   isB2B?: boolean;
   /** Customer tagged "wholesale", signed in or matched by a guest's email. */
@@ -149,9 +144,7 @@ export function violations(config: CartRulesConfig, cart: RuleCart): Violation[]
         ? amountIn(rule.firstOrderAmount!, rule.firstOrderAmounts, rule.currencyCode, cart)
         : amountIn(rule.amount, rule.amounts, rule.currencyCode, cart);
       if (minimum === null) continue;
-      const notCounted = cart.lines.filter((l) => l.isGift || excluded.has(l.productId)).reduce((sum, l) => sum + l.subtotal, 0);
-      const counted = paid.filter((l) => !excluded.has(l.productId)).reduce((sum, l) => sum + l.subtotal, 0);
-      const subtotal = round2(cart.subtotal !== undefined ? cart.subtotal - notCounted : counted);
+      const subtotal = round2(paid.filter((l) => !excluded.has(l.productId)).reduce((sum, l) => sum + l.subtotal, 0));
       // A cart of excluded items only (a sample kit, a service) has nothing the minimum applies to.
       if (paid.some((l) => !excluded.has(l.productId)) && subtotal < minimum) {
         out.push({type: 'min_subtotal', minimum, subtotal, currencyCode: cart.currencyCode, firstOrder});

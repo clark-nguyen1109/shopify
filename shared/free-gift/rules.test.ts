@@ -7,6 +7,7 @@ import {
   eligibleRules,
   markExcluded,
   freeGiftAllocations,
+  freeGiftFlags,
   invalidGiftLines,
   matches,
   nextUnlock,
@@ -446,4 +447,32 @@ test('excluded products (services) never count towards a threshold', () => {
   const cart: CartLike = {lines: markExcluded(cfg, [line(SHIRT, 1, 48), line(SOCKS, 1, 5)])};
   expect(eligibleRules(cfg, cart).map((r) => r.id)).toEqual([]);
   expect(nextUnlock(cfg, cart)?.remaining).toBe(2);
+});
+
+describe('freeGiftFlags (which lines may skip the cart rules)', () => {
+  const mug = {giftRuleId: 'tier-50', variantId: MUG_VARIANT, quantity: 1, total: 0};
+
+  test('a free line that a configured rule gives is a gift', () => {
+    expect(freeGiftFlags(config, [mug])).toEqual([true]);
+  });
+
+  test('the line attribute alone does not make a gift', () => {
+    expect(
+      freeGiftFlags(config, [
+        {...mug, total: 12},
+        {...mug, giftRuleId: 'made-up'},
+        {...mug, variantId: TOTE_VARIANT},
+        {...mug, giftRuleId: null},
+      ]),
+    ).toEqual([false, false, false, false]);
+  });
+
+  test('no more units per rule than giftQuantity', () => {
+    expect(freeGiftFlags(config, [{...mug, quantity: 2}])).toEqual([false]);
+    expect(freeGiftFlags(config, [mug, mug])).toEqual([true, false]);
+  });
+
+  test('without a valid config nothing is a gift', () => {
+    expect(freeGiftFlags(parseConfig('not json'), [mug])).toEqual([false]);
+  });
 });

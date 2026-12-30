@@ -450,7 +450,8 @@ https://github.com/user-attachments/assets/9a92db60-b20b-4370-8947-5797c819ff04
 - `max_quantity` — "You can buy up to 3 of Vitamin C Brightening Serum per order (you have 4)." Split lines
   of the same product are added up first.
 - `min_subtotal` — "The minimum order is 25.00 USD. Add 16.00 USD more to check out." Round
-  amounts per market (`amounts: {EUR: 25}`); gift lines and services never count.
+  amounts per market (`amounts: {EUR: 25}`); gift lines and services never count. A gift line is one the
+  free-gift config gives and the discount made free; the `_free_gift` attribute alone is not enough.
 - `incompatible` — "One mask per order: Purifying Clay Mask and Charcoal Peel-Off Mask can't be ordered
   together. Remove one to continue."
 
@@ -477,7 +478,7 @@ location) or `"retail"`:
 Two things the live test caught:
 - **The minimum uses the Subtotal the buyer sees.** Line `subtotalAmount` in the Function is
   *before* item discounts, so a "buy 2 get 1" cart showing $268 passed a $300 minimum. The
-  Function now reads `cart.cost.subtotalAmount` (after item discounts) minus gift and service lines.
+  Function adds up `cost.totalAmount` (after item discounts) of the lines, without gifts and services.
 - **Order history counts only when signed in.** A guest who types an email gets that customer's
   `numberOfOrders` — anyone can type anyone's email — so it's used only with `isAuthenticated`.
 
@@ -928,7 +929,7 @@ manage bundles it created, so a client's bundles should be created in the app th
 
 ## 38. Build your own bundle — Cart Transform `linesMerge`
 
-https://github.com/user-attachments/assets/ba0bfac2-8f23-487d-8193-641e590ee2f8
+[Watch the demo video](docs/demos/bundle-builder.mp4)
 
 **"Pick any 3 for $69".** The buyer picks three items on the product page; the `bundle-expand` Function
 merges them into one cart line at the set price. List price was $124 (Night Cream + Serum + Cleanser), the cart
@@ -1360,7 +1361,7 @@ Setup: checkout editor → page **Order status** → Apps → **order-status-hel
 
 ## 46. 10% US import charge — Cart Transform, recalculated on every change
 
-https://github.com/user-attachments/assets/367423a6-0174-42ff-8d69-6a37cf3c3019
+[Watch the demo video](docs/demos/us-import-charge.mp4)
 
 **A UK store adds a 10% import charge to every order that ships to the US.** The charge is 10% of the product value, it
 shows on its own line under each item, and it disappears when the address is not in the US. No theme script, no pop-up.

@@ -24,7 +24,8 @@ function Consent() {
   if (!config || !shopify.instructions.value.attributes.canUpdateAttributes) return null;
 
   const productIds = shopify.lines.value
-    .filter((line) => !line.attributes.some((a) => a.key === GIFT_ATTRIBUTE && a.value))
+    // Same as the Function: a gift line is only skipped when it is really free.
+    .filter((line) => line.cost.totalAmount.amount !== 0 || !line.attributes.some((a) => a.key === GIFT_ATTRIBUTE && a.value))
     .map((line) => line.merchandise.product.id);
   const rules = consentsFor(config, productIds);
   if (rules.length === 0) return null;

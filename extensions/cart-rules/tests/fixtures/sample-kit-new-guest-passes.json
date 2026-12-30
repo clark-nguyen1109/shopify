@@ -17,7 +17,6 @@
         },
         "cost": {
           "subtotalAmount": {
-            "amount": "5.0",
             "currencyCode": "USD"
           }
         },
@@ -32,6 +31,7 @@
             "giftRule": null,
             "merchandise": {
               "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/1",
               "product": {
                 "id": "gid://shopify/Product/kit",
                 "title": "Solvane Sample Kit",
@@ -67,7 +67,8 @@
         },
         "localTime": {
           "date": "2026-11-04"
-        }
+        },
+        "giftConfig": null
       }
     },
     "output": {
